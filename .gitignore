@@ -1,0 +1,14 @@
+node_modules/
+.aistudio/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+uploads/reports/*.csv
+uploads/reports/*.txt
+uploads/reports/*.log
+database/sql/*.db
+*.zip

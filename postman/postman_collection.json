@@ -1,0 +1,815 @@
+{
+  "info": {
+    "name": "ParkGrid — Real-Time Smart Parking Management System API",
+    "_postman_id": "parkgrid-cs210-api-collection",
+    "description": "Complete CS210 REST API collection covering Health, Authentication & Negative Security Checks, Vehicles, Parking Slots, Reservations (with ISO timestamp pre-request scripts), QR & Manual Gate Verification, Walk-In Parking, Payments, In-App MongoDB & Socket.IO Notifications, Node.js File & Stream Reports, SQLite Relational Demo, and Native MongoDB Driver Demo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "token", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "slotId", "value": "" },
+    { "key": "vehicleId", "value": "" },
+    { "key": "bookingId", "value": "" },
+    { "key": "paymentId", "value": "" },
+    { "key": "qrToken", "value": "" },
+    { "key": "reportFilename", "value": "" },
+    { "key": "bookingStartTime", "value": "" },
+    { "key": "bookingExpectedExitTime", "value": "" },
+    { "key": "bookingExtendedExitTime", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & System Status",
+      "item": [
+        {
+          "name": "Health Check (DB Name + JWT + Admin Bootstrap)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication & Profile",
+      "item": [
+        {
+          "name": "Claim Initial Admin (One-Time Setup)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.token) { pm.collectionVariables.set('token', res.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Facility Admin\",\n  \"email\": \"admin@parkgrid.local\",\n  \"phone\": \"+15551234567\",\n  \"password\": \"StrongPass123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/setup-admin"
+          }
+        },
+        {
+          "name": "Register Parking User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.token) {",
+                  "  pm.collectionVariables.set('userToken', res.token);",
+                  "  pm.collectionVariables.set('token', res.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Driver\",\n  \"email\": \"alex@example.com\",\n  \"phone\": \"+15557654321\",\n  \"password\": \"DriverPass123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Duplicate Email Register (Expect 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate email rejected with 409', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Duplicate\",\n  \"email\": \"alex@example.com\",\n  \"phone\": \"+15557654321\",\n  \"password\": \"DriverPass123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login (Stores JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.token) {",
+                  "  pm.collectionVariables.set('token', res.token);",
+                  "  if (res.user && res.user.role === 'user') {",
+                  "    pm.collectionVariables.set('userToken', res.token);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alex@example.com\",\n  \"password\": \"DriverPass123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Invalid Login (Expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid credentials rejected with 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alex@example.com\",\n  \"password\": \"WrongPassword999!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Protected Route Without Token (Expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Missing token rejected with 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Admin Route With User Token (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Non-admin denied with 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "Get Current User (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Driver\",\n  \"phone\": \"+15557654321\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/profile"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Vehicles (User)",
+      "item": [
+        {
+          "name": "List My Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/vehicles"
+          }
+        },
+        {
+          "name": "Add Vehicle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.vehicle && res.vehicle._id) {",
+                  "  pm.collectionVariables.set('vehicleId', res.vehicle._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleNumber\": \"KA01AB1234\",\n  \"vehicleType\": \"Car\",\n  \"vehicleModel\": \"Hyundai Ioniq 5\",\n  \"vehicleColor\": \"Silver\"\n}"
+            },
+            "url": "{{baseUrl}}/vehicles"
+          }
+        },
+        {
+          "name": "Update Vehicle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleNumber\": \"KA01AB1234\",\n  \"vehicleType\": \"Car\",\n  \"vehicleModel\": \"Hyundai Ioniq 5\",\n  \"vehicleColor\": \"Matte Gray\"\n}"
+            },
+            "url": "{{baseUrl}}/vehicles/{{vehicleId}}"
+          }
+        },
+        {
+          "name": "Delete Vehicle",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/vehicles/{{vehicleId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Parking Slots & Reservations (User)",
+      "item": [
+        {
+          "name": "List Public Parking Slots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const slots = (res && Array.isArray(res.slots)) ? res.slots : [];",
+                  "const avail = slots.find(function (s) { return s.status === 'Available'; });",
+                  "if (avail) { pm.collectionVariables.set('slotId', avail._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/parking/slots"
+          }
+        },
+        {
+          "name": "Create Booking (Triggers Confirmation + In-App Notification)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const now = Date.now();",
+                  "const start = new Date(now + 5 * 60 * 1000).toISOString();",
+                  "const expectedExit = new Date(now + 125 * 60 * 1000).toISOString();",
+                  "pm.collectionVariables.set('bookingStartTime', start);",
+                  "pm.collectionVariables.set('bookingExpectedExitTime', expectedExit);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.booking && res.booking._id) {",
+                  "  pm.collectionVariables.set('bookingId', res.booking._id);",
+                  "}",
+                  "if (res && res.qrToken) {",
+                  "  pm.collectionVariables.set('qrToken', res.qrToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"startTime\": \"{{bookingStartTime}}\",\n  \"expectedExitTime\": \"{{bookingExpectedExitTime}}\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Double Booking Attempt (Expect 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Overlapping booking rejected with 409', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"startTime\": \"{{bookingStartTime}}\",\n  \"expectedExitTime\": \"{{bookingExpectedExitTime}}\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Get My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/bookings/my"
+          }
+        },
+        {
+          "name": "Get Booking Details & QR Token",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Download Booking Text Receipt (fs/promises)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/receipt"
+          }
+        },
+        {
+          "name": "Extend Booking",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const base = pm.collectionVariables.get('bookingExpectedExitTime');",
+                  "const baseMs = base ? new Date(base).getTime() : Date.now() + 125 * 60 * 1000;",
+                  "const extended = new Date(baseMs + 60 * 60 * 1000).toISOString();",
+                  "pm.collectionVariables.set('bookingExtendedExitTime', extended);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newExpectedExitTime\": \"{{bookingExtendedExitTime}}\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/extend"
+          }
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          }
+        },
+        {
+          "name": "Get My Payments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && Array.isArray(res.payments) && res.payments.length > 0) {",
+                  "  pm.collectionVariables.set('paymentId', res.payments[0]._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/payments/my"
+          }
+        },
+        {
+          "name": "Get My Notifications (In-App MongoDB Alerts)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/notifications/my"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Gate Verification & Walk-In (Staff / Admin)",
+      "item": [
+        {
+          "name": "Scan Entry QR Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qrToken\": \"{{qrToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/scan/entry"
+          }
+        },
+        {
+          "name": "Confirm Entry (OK or Rejected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"OK\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/confirm-entry/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Scan Exit QR Token (Calculates Final/Overtime Bill)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qrToken\": \"{{qrToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/scan/exit"
+          }
+        },
+        {
+          "name": "Confirm Exit (Collect Payment & Release Bay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"OK\",\n  \"paymentStatus\": \"Paid\",\n  \"paymentMethod\": \"UPI\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/confirm-exit/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Manual Verification Search",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"KA01AB1234\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/manual/search"
+          }
+        },
+        {
+          "name": "Manual Entry Decision",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"decision\": \"OK\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/manual/entry"
+          }
+        },
+        {
+          "name": "Manual Exit Decision",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"decision\": \"OK\",\n  \"paymentStatus\": \"Paid\",\n  \"paymentMethod\": \"Card\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/manual/exit"
+          }
+        },
+        {
+          "name": "Dispatch Walk-In Vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"{{slotId}}\",\n  \"vehicleNumber\": \"MH12XY9900\",\n  \"vehicleType\": \"SUV\",\n  \"customerName\": \"Walk-In Driver\",\n  \"customerPhone\": \"+15559990000\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/walk-in"
+          }
+        },
+        {
+          "name": "Record Payment Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"paymentStatus\": \"Paid\",\n  \"paymentMethod\": \"UPI\",\n  \"notes\": \"Settled at exit gate\"\n}"
+            },
+            "url": "{{baseUrl}}/staff/payments/record"
+          }
+        },
+        {
+          "name": "List Active Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/staff/active-sessions"
+          }
+        },
+        {
+          "name": "List Staff Activities",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/staff/activities"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Admin Management, Streams, SQLite & Native MongoDB Demo",
+      "item": [
+        {
+          "name": "Admin Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "Create Parking Slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.slot && res.slot._id) {",
+                  "  pm.collectionVariables.set('slotId', res.slot._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotNumber\": \"C-101\",\n  \"floor\": \"Level 3\",\n  \"parkingType\": \"EV\",\n  \"hourlyRate\": 120,\n  \"status\": \"Available\"\n}"
+            },
+            "url": "{{baseUrl}}/admin/parking/slots"
+          }
+        },
+        {
+          "name": "List All Bookings (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/bookings"
+          }
+        },
+        {
+          "name": "List All Payments (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && Array.isArray(res.payments) && res.payments.length > 0) {",
+                  "  pm.collectionVariables.set('paymentId', res.payments[0]._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/payments"
+          }
+        },
+        {
+          "name": "Update Pricing Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstHourRate\": 60,\n  \"additionalHourRate\": 40,\n  \"gracePeriodMinutes\": 10,\n  \"extraBlockMinutes\": 30,\n  \"extraBlockRate\": 25,\n  \"currency\": \"INR\",\n  \"reminderMinutesBefore\": 15\n}"
+            },
+            "url": "{{baseUrl}}/admin/pricing"
+          }
+        },
+        {
+          "name": "Create Parking Staff Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Gate Officer Sam\",\n  \"email\": \"sam.staff@parkgrid.local\",\n  \"phone\": \"+15550001111\",\n  \"password\": \"StaffPass123!\"\n}"
+            },
+            "url": "{{baseUrl}}/admin/staff"
+          }
+        },
+        {
+          "name": "Get Analytics & MongoDB Aggregations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/reports"
+          }
+        },
+        {
+          "name": "Generate CSV Report via Node Streams (Readable + Transform + WriteStream)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.filename) { pm.collectionVariables.set('reportFilename', res.filename); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/reports/generate-csv"
+          }
+        },
+        {
+          "name": "List Generated Files & Stream-Analyzed Activity Log",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/reports/files"
+          }
+        },
+        {
+          "name": "Download Generated Report File",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/reports/download/{{reportFilename}}"
+          }
+        },
+        {
+          "name": "Run SQLite Relational Database Demo (Joins & Aggregates)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/sqlite-demo"
+          }
+        },
+        {
+          "name": "Run Native MongoDB Driver Demo (Module 8 - Isolated Collection)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/native-mongo-demo"
+          }
+        }
+      ]
+    }
+  ]
+}

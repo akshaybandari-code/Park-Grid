@@ -1,0 +1,6 @@
+{
+  "name": "ParkGrid — Smart Parking Management System",
+  "description": "Real-time smart parking reservation, QR and manual vehicle verification, walk-in parking, and live occupancy analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
